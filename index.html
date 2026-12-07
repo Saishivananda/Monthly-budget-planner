@@ -1194,11 +1194,9 @@
     document.getElementById('subTabLent').addEventListener('click', () => switchLoanSubTab('lent'));
 
     document.getElementById('monthSelector').addEventListener('change', (e) => {
-      if (e.target.value) {
-        state.selectedMonth = e.target.value;
-        syncSettingsDebounced();
-        renderAll();
-      }
+      state.selectedMonth = e.target.value || getCurrentMonthIso();
+      syncSettingsDebounced();
+      renderAll();
     });
 
     document.getElementById('expenseForm').addEventListener('submit', async (e) => {
