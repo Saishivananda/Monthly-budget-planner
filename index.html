@@ -425,7 +425,7 @@ select id, 'java dsa course', 26, 2 from cycles where is_active = true
 and (select count(*) from habits) < 2;`;
 
     // Optional: paste your Supabase URL & anon key here before deploying to Vercel
-    const SUPABASE_CONFIG = { url: '', anonKey: '' };
+    const SUPABASE_CONFIG = { url: 'https://izrssbnrdocotguipqsp.supabase.co/rest/v1/', anonKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Iml6cnNzYm5yZG9jb3RndWlwcXNwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY2MjczODAsImV4cCI6MjExMjIwMzM4MH0.4_525GW900TbxqE5IBhExIjYJBOpreYV3oWvGfbn3mM' };
     const CONFIG_KEY = 'habit_supabase_config_v1';
 
     let sbConfig = { ...SUPABASE_CONFIG };
