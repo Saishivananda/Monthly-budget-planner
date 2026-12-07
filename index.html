@@ -473,6 +473,7 @@
             if (!Array.isArray(parsed.borrowed)) parsed.borrowed = [];
             if (!Array.isArray(parsed.lent)) parsed.lent = [];
             if (!Array.isArray(parsed.goals)) parsed.goals = [];
+            parsed.selectedMonth = getCurrentMonthIso();
             return parsed;
           }
         }
@@ -540,7 +541,6 @@
 
         state.allowance = Number(setRes.data.allowance ?? 3000);
         state.savingsRate = Number(setRes.data.savings_rate ?? 16.7);
-        state.selectedMonth = setRes.data.selected_month || getCurrentMonthIso();
 
         state.categories = (catRes.data || []).map((r) => ({ id: r.id, name: r.name, pct: Number(r.pct) }));
         state.goals = (goalRes.data || []).map((r) => ({
