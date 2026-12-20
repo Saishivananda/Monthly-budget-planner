@@ -8,9 +8,9 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Budget" />
+  <link rel="manifest" href="manifest.json" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%231d4ed8'/%3E%3Ctext x='32' y='44' text-anchor='middle' font-family='system-ui,sans-serif' font-weight='700' font-size='34' fill='white'%3E%E2%82%B9%3C/text%3E%3C/svg%3E" />
   <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='40' fill='%231d4ed8'/%3E%3Ctext x='90' y='122' text-anchor='middle' font-family='system-ui,sans-serif' font-weight='700' font-size='96' fill='white'%3E%E2%82%B9%3C/text%3E%3C/svg%3E" />
-  <link rel="manifest" href="manifest.json" />
   <title>Student Budget Planner</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
@@ -72,8 +72,9 @@
         </div>
       </div>
 
-      <div class="flex items-center gap-2">
+      <div class="flex items-center gap-1.5">
         <input id="monthSelector" type="month" class="rounded-xl bg-[#161920] border border-slate-800 px-2.5 py-1.5 text-xs text-white font-medium outline-none cursor-pointer" />
+        <button type="button" id="thisMonthBtn" class="hidden shrink-0 rounded-xl bg-blue-600/20 border border-blue-500/30 px-2 py-1.5 text-[11px] font-semibold text-blue-300 active:scale-95 transition">This mo</button>
         <button type="button" id="manualSyncBtn" title="Refresh from cloud" class="flex h-8 w-8 items-center justify-center rounded-xl bg-[#161920] border border-slate-800 active:scale-95 text-sm text-slate-300 transition">
           ↻
         </button>
@@ -221,12 +222,12 @@
             <input id="cfgAllowance" type="number" inputmode="decimal" min="0" step="50" class="input-field" />
           </div>
           <div>
-            <label for="cfgSavingsRate" class="block text-xs font-medium text-slate-400 mb-1">Savings Rate (%)</label>
-            <input id="cfgSavingsRate" type="number" inputmode="decimal" min="0" max="100" step="0.1" class="input-field" />
+            <label for="cfgSavingsRate" class="block text-xs font-medium text-slate-400 mb-1">Savings Target (₹)</label>
+            <input id="cfgSavingsRate" type="number" inputmode="decimal" min="0" step="50" placeholder="500" class="input-field" />
           </div>
         </div>
         <div class="flex items-center justify-between rounded-xl bg-[#0f1217] border border-slate-800 px-3.5 py-2.5">
-          <span class="text-xs text-slate-400">Monthly Savings Target</span>
+          <span class="text-xs text-slate-400">Spendable Budget</span>
           <span id="cfgSavingsAmount" class="text-base font-bold text-blue-400">₹0</span>
         </div>
       </div>
@@ -241,7 +242,7 @@
         <form id="addCategoryForm" class="space-y-2">
           <div class="grid grid-cols-3 gap-2">
             <input id="newCatName" type="text" required placeholder="Category name" class="input-field col-span-2" />
-            <input id="newCatPct" type="number" inputmode="decimal" min="0" max="100" step="0.1" required placeholder="%" class="input-field" />
+            <input id="newCatPct" type="number" inputmode="decimal" min="0" step="10" required placeholder="₹ Budget" class="input-field" />
           </div>
           <button type="submit" class="w-full rounded-xl bg-blue-600 active:scale-[0.99] py-2.5 text-sm font-semibold text-white transition">
             + Add Category
@@ -431,8 +432,8 @@
   <script>
     // ==================== 1. SUPABASE CONFIG ====================
     // Paste your Supabase Project URL and Anon Key here before pushing to GitHub Pages
-    const SUPABASE_URL = 'https://bpulhbovjdzmqmuezkjm.supabase.co';
-    const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJwdWxoYm92amR6bXFtdWV6a2ptIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY2NDIxMzMsImV4cCI6MjExMjIxODEzM30.AYYvJpptaK5GwWKOHXnnsUi4AoSjUqhasxj8Vtcrjlo';
+    const SUPABASE_URL = 'YOUR_SUPABASE_URL';
+    const SUPABASE_ANON_KEY = 'YOUR_SUPABASE_ANON_KEY';
 
     const STORAGE_KEY = 'budget_planner_cache_v5';
 
@@ -755,7 +756,7 @@
       remEl.className = `mt-1.5 text-xl font-bold ${m.remainingBalance < 0 ? 'text-red-400' : m.remainingBalance < m.spendableBudget * 0.1 ? 'text-amber-400' : 'text-emerald-400'}`;
 
       document.getElementById('kpiSavings').textContent = fmtINR(m.savingsTarget);
-      document.getElementById('kpiSavingsSub').textContent = `${state.savingsRate}% of allowance`;
+      document.getElementById('kpiSavingsSub').textContent = 'Monthly target';
 
       const usedPct = m.spendableBudget > 0 ? (m.totalExpenses / m.spendableBudget) * 100 : 0;
       document.getElementById('plannedSummaryText').textContent =
@@ -970,23 +971,26 @@
 
     function renderBudgetAndGoals() {
       document.getElementById('cfgAllowance').value = state.allowance;
-      document.getElementById('cfgSavingsRate').value = state.savingsRate;
-      document.getElementById('cfgSavingsAmount').textContent = fmtINR(state.allowance * (state.savingsRate / 100));
+      const savingsAmt = Math.round(state.allowance * (state.savingsRate / 100));
+      if (document.activeElement?.id !== 'cfgSavingsRate') {
+        document.getElementById('cfgSavingsRate').value = savingsAmt;
+      }
+      document.getElementById('cfgSavingsAmount').textContent = fmtINR(Math.max(0, state.allowance - savingsAmt));
 
       const m = getMonthMetrics(state.selectedMonth);
-      const totalCatPct = state.categories.reduce((s, c) => s + Number(c.pct || 0), 0);
-      const totalAllocPct = totalCatPct + Number(state.savingsRate || 0);
-      const diff = 100 - totalAllocPct;
+      const totalCatAmt = state.categories.reduce((s, c) => s + (state.allowance * (c.pct / 100)), 0);
+      const totalAllocAmt = totalCatAmt + savingsAmt;
+      const diffAmt = state.allowance - totalAllocAmt;
 
       const summaryEl = document.getElementById('allocationSummary');
-      if (Math.abs(diff) < 0.05) {
-        summaryEl.textContent = `Total allocated: ${totalAllocPct.toFixed(2)}% (100% balanced)`;
+      if (Math.abs(diffAmt) < 1) {
+        summaryEl.textContent = `Allocated: ${fmtINR(totalAllocAmt)} of ${fmtINR(state.allowance)} (Balanced)`;
         summaryEl.className = 'text-xs mt-0.5 text-emerald-400';
-      } else if (diff > 0) {
-        summaryEl.textContent = `Total allocated: ${totalAllocPct.toFixed(2)}% (${diff.toFixed(2)}% / ${fmtINRDec(state.allowance * diff / 100)} unallocated)`;
+      } else if (diffAmt > 0) {
+        summaryEl.textContent = `Allocated: ${fmtINR(totalAllocAmt)} of ${fmtINR(state.allowance)} (${fmtINR(diffAmt)} unallocated)`;
         summaryEl.className = 'text-xs mt-0.5 text-amber-400';
       } else {
-        summaryEl.textContent = `Total allocated: ${totalAllocPct.toFixed(2)}% (Over-allocated by ${Math.abs(diff).toFixed(2)}%)`;
+        summaryEl.textContent = `Allocated: ${fmtINR(totalAllocAmt)} of ${fmtINR(state.allowance)} (Over by ${fmtINR(Math.abs(diffAmt))})`;
         summaryEl.className = 'text-xs mt-0.5 text-red-400';
       }
 
@@ -995,12 +999,12 @@
           <div class="grid grid-cols-3 gap-2 items-center">
             <input type="text" value="${escapeHtml(c.name)}" data-action="rename-cat" data-id="${escapeHtml(c.id)}" class="input-field py-1.5 text-xs col-span-2" />
             <div class="relative">
-              <input type="number" inputmode="decimal" min="0" max="100" step="0.1" value="${c.pct}" data-action="pct-cat" data-id="${escapeHtml(c.id)}" class="input-field py-1.5 pr-6 text-xs text-right" />
-              <span class="absolute right-2.5 top-2 text-xs text-slate-400">%</span>
+              <span class="absolute left-2.5 top-2 text-xs text-slate-400">₹</span>
+              <input type="number" inputmode="decimal" min="0" step="10" value="${Math.round(c.budget)}" data-action="amt-cat" data-id="${escapeHtml(c.id)}" class="input-field py-1.5 pl-6 text-xs text-right" />
             </div>
           </div>
           <div class="flex items-center justify-between text-xs text-slate-300">
-            <span>Budget: <strong class="text-white">${fmtINRDec(c.budget)}</strong> · Spent: ${fmtINRDec(c.spent)}</span>
+            <span>Spent: <strong class="text-white">${fmtINRDec(c.spent)}</strong> · Left: ${fmtINRDec(c.remaining)}</span>
             <button type="button" data-action="del-cat" data-id="${escapeHtml(c.id)}" class="text-red-400">Delete</button>
           </div>
         </div>
@@ -1099,6 +1103,7 @@
 
     function renderAll() {
       document.getElementById('monthSelector').value = state.selectedMonth;
+      document.getElementById('thisMonthBtn').classList.toggle('hidden', state.selectedMonth === getCurrentMonthIso());
       populateExpenseDropdowns();
       if (activeTab === 'dashboard') renderDashboard();
       if (activeTab === 'expenses') renderExpenses();
@@ -1193,9 +1198,20 @@
     document.getElementById('subTabBorrowed').addEventListener('click', () => switchLoanSubTab('borrowed'));
     document.getElementById('subTabLent').addEventListener('click', () => switchLoanSubTab('lent'));
 
+    document.getElementById('thisMonthBtn').addEventListener('click', () => {
+      state.selectedMonth = getCurrentMonthIso();
+      renderAll();
+    });
+
     document.getElementById('monthSelector').addEventListener('change', (e) => {
-      state.selectedMonth = e.target.value || getCurrentMonthIso();
-      syncSettingsDebounced();
+      if (!e.target.value) {
+        setTimeout(() => {
+          state.selectedMonth = getCurrentMonthIso();
+          renderAll();
+        }, 0);
+        return;
+      }
+      state.selectedMonth = e.target.value;
       renderAll();
     });
 
@@ -1291,9 +1307,9 @@
     });
 
     document.getElementById('cfgSavingsRate').addEventListener('input', (e) => {
-      const val = parseFloat(e.target.value);
-      if (!isNaN(val) && val >= 0 && val <= 100) {
-        state.savingsRate = val;
+      const amt = parseFloat(e.target.value);
+      if (!isNaN(amt) && amt >= 0) {
+        state.savingsRate = state.allowance > 0 ? Number(((amt / state.allowance) * 100).toFixed(4)) : 0;
         syncSettingsDebounced();
         renderBudgetAndGoals();
       }
@@ -1302,12 +1318,13 @@
     document.getElementById('addCategoryForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       const name = document.getElementById('newCatName').value.trim();
-      const pct = parseFloat(document.getElementById('newCatPct').value);
-      if (!name || isNaN(pct) || pct < 0) return;
+      const amt = parseFloat(document.getElementById('newCatPct').value);
+      if (!name || isNaN(amt) || amt < 0) return;
       if (state.categories.some((c) => c.name.toLowerCase() === name.toLowerCase())) {
         showToast('Category already exists.');
         return;
       }
+      const pct = state.allowance > 0 ? Number(((amt / state.allowance) * 100).toFixed(4)) : 0;
       const cat = { id: 'cat_' + Date.now(), name, pct };
       state.categories.push(cat);
       document.getElementById('newCatName').value = '';
@@ -1333,10 +1350,10 @@
         if (sb) {
           await sb.from('budget_expenses').update({ category: newName }).eq('category', oldName);
         }
-      } else if (el.dataset.action === 'pct-cat') {
-        const pct = parseFloat(el.value);
-        if (!isNaN(pct) && pct >= 0) {
-          cat.pct = pct;
+      } else if (el.dataset.action === 'amt-cat') {
+        const amt = parseFloat(el.value);
+        if (!isNaN(amt) && amt >= 0) {
+          cat.pct = state.allowance > 0 ? Number(((amt / state.allowance) * 100).toFixed(4)) : 0;
           renderBudgetAndGoals();
           await cloudUpsert('budget_categories', cat);
         }
@@ -1529,6 +1546,7 @@
         await loadFromCloud();
       }
     })();
+
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('./sw.js').catch(() => {});
     }
