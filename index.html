@@ -975,22 +975,22 @@
       if (document.activeElement?.id !== 'cfgSavingsRate') {
         document.getElementById('cfgSavingsRate').value = savingsAmt;
       }
-      document.getElementById('cfgSavingsAmount').textContent = fmtINR(Math.max(0, state.allowance - savingsAmt));
+      const spendableBudget = Math.max(0, state.allowance - savingsAmt);
+      document.getElementById('cfgSavingsAmount').textContent = fmtINR(spendableBudget);
 
       const m = getMonthMetrics(state.selectedMonth);
       const totalCatAmt = state.categories.reduce((s, c) => s + (state.allowance * (c.pct / 100)), 0);
-      const totalAllocAmt = totalCatAmt + savingsAmt;
-      const diffAmt = state.allowance - totalAllocAmt;
+      const diffAmt = spendableBudget - totalCatAmt;
 
       const summaryEl = document.getElementById('allocationSummary');
       if (Math.abs(diffAmt) < 1) {
-        summaryEl.textContent = `Allocated: ${fmtINR(totalAllocAmt)} of ${fmtINR(state.allowance)} (Balanced)`;
+        summaryEl.textContent = `Allocated: ${fmtINR(totalCatAmt)} of ${fmtINR(spendableBudget)} spendable (Balanced)`;
         summaryEl.className = 'text-xs mt-0.5 text-emerald-400';
       } else if (diffAmt > 0) {
-        summaryEl.textContent = `Allocated: ${fmtINR(totalAllocAmt)} of ${fmtINR(state.allowance)} (${fmtINR(diffAmt)} unallocated)`;
+        summaryEl.textContent = `Allocated: ${fmtINR(totalCatAmt)} of ${fmtINR(spendableBudget)} spendable (${fmtINR(diffAmt)} unallocated)`;
         summaryEl.className = 'text-xs mt-0.5 text-amber-400';
       } else {
-        summaryEl.textContent = `Allocated: ${fmtINR(totalAllocAmt)} of ${fmtINR(state.allowance)} (Over by ${fmtINR(Math.abs(diffAmt))})`;
+        summaryEl.textContent = `Allocated: ${fmtINR(totalCatAmt)} of ${fmtINR(spendableBudget)} spendable (Over by ${fmtINR(Math.abs(diffAmt))})`;
         summaryEl.className = 'text-xs mt-0.5 text-red-400';
       }
 
