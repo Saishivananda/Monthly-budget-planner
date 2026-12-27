@@ -272,52 +272,14 @@
       </div>
     </section>
 
-    <!-- ==================== VIEW 4: MONEY BORROWED & LENT ==================== -->
+    <!-- ==================== VIEW 4: MONEY OWED TO ME ==================== -->
     <section id="view-borrowed" class="hidden space-y-4">
-      <div class="grid grid-cols-2 gap-3">
-        <div class="card p-3.5">
-          <p class="text-[11px] font-medium uppercase tracking-wider text-slate-400">I Borrowed</p>
-          <p id="totalBorrowedDisplay" class="mt-1.5 text-xl font-bold text-amber-400">₹0</p>
-          <p class="mt-0.5 text-[11px] text-slate-400">You owe others</p>
-        </div>
-        <div class="card p-3.5">
-          <p class="text-[11px] font-medium uppercase tracking-wider text-slate-400">Owed to Me</p>
-          <p id="totalLentDisplay" class="mt-1.5 text-xl font-bold text-emerald-400">₹0</p>
-          <p class="mt-0.5 text-[11px] text-slate-400">Others owe you</p>
-        </div>
+      <div class="card p-3.5">
+        <p class="text-[11px] font-medium uppercase tracking-wider text-slate-400">Total Owed to Me</p>
+        <p id="totalLentDisplay" class="mt-1.5 text-xl font-bold text-emerald-400">₹0</p>
+        <p class="mt-0.5 text-[11px] text-slate-400">Others owe you</p>
       </div>
-
-      <!-- Segmented Switch for Mobile -->
-      <div class="grid grid-cols-2 rounded-xl bg-[#161920] border border-slate-800 p-1 text-xs font-semibold">
-        <button type="button" id="subTabBorrowed" class="rounded-lg bg-blue-600 text-white py-2 transition">Money I Borrowed</button>
-        <button type="button" id="subTabLent" class="rounded-lg text-slate-400 py-2 transition">Money Owed to Me</button>
-      </div>
-
-      <!-- Subsection 1: Money I Borrowed -->
-      <div id="panelBorrowed" class="card p-4 space-y-4">
-        <div class="flex items-center justify-between">
-          <h2 class="text-base font-semibold text-white">Money I Borrowed</h2>
-          <button type="button" id="cancelBorrowedEditBtn" class="hidden text-xs text-slate-400 hover:text-white">Cancel edit</button>
-        </div>
-        <form id="borrowedForm" class="space-y-2.5">
-          <input type="hidden" id="borId" />
-          <div class="grid grid-cols-2 gap-2.5">
-            <input id="borName" type="text" required placeholder="Person's name" class="input-field" />
-            <input id="borAmount" type="number" inputmode="decimal" step="0.01" min="0.01" required placeholder="Amount (₹)" class="input-field" />
-          </div>
-          <div class="grid grid-cols-2 gap-2.5">
-            <input id="borDate" type="date" required class="input-field" />
-            <input id="borReason" type="text" required placeholder="Reason" class="input-field" />
-          </div>
-          <button type="submit" id="borSubmitBtn" class="w-full rounded-xl bg-blue-600 active:scale-[0.99] py-2.5 text-sm font-semibold text-white transition">
-            Add Borrowed Record
-          </button>
-        </form>
-        <div id="borrowedCardList" class="space-y-2.5"></div>
-      </div>
-
-      <!-- Subsection 2: Money Others Owe Me -->
-      <div id="panelLent" class="hidden card p-4 space-y-4">
+      <div id="panelLent" class="card p-4 space-y-4">
         <div class="flex items-center justify-between">
           <h2 class="text-base font-semibold text-white">Money Others Owe Me</h2>
           <button type="button" id="cancelLentEditBtn" class="hidden text-xs text-slate-400 hover:text-white">Cancel edit</button>
@@ -333,7 +295,7 @@
             <input id="lentReason" type="text" required placeholder="Reason" class="input-field" />
           </div>
           <button type="submit" id="lentSubmitBtn" class="w-full rounded-xl bg-blue-600 active:scale-[0.99] py-2.5 text-sm font-semibold text-white transition">
-            Add Lent Record
+            Add Money Owed
           </button>
         </form>
         <div id="lentCardList" class="space-y-2.5"></div>
@@ -490,7 +452,6 @@
 
     let state = loadCache();
     let activeTab = 'dashboard';
-    let loanSubTab = 'borrowed';
     let categoryChartInstance = null;
     let dailyChartInstance = null;
     let confirmCallback = null;
@@ -1056,34 +1017,13 @@
       }
     }
 
-    function renderBorrowedAndLent() {
-      const totalBorrowed = state.borrowed.reduce((sum, r) => sum + Number(r.amount || 0), 0);
+    function renderMoneyOwed() {
       const totalLent = state.lent.reduce((sum, r) => sum + Number(r.amount || 0), 0);
-      document.getElementById('totalBorrowedDisplay').textContent = fmtINRDec(totalBorrowed);
       document.getElementById('totalLentDisplay').textContent = fmtINRDec(totalLent);
-
-      const borList = document.getElementById('borrowedCardList');
-      borList.innerHTML = state.borrowed.length === 0
-        ? '<p class="py-4 text-center text-xs text-slate-400">No borrowed records yet.</p>'
-        : [...state.borrowed].sort((a, b) => b.date.localeCompare(a.date)).map((r) => `
-          <div class="alert-card p-3.5 flex items-center justify-between gap-3">
-            <div class="min-w-0 space-y-0.5">
-              <p class="text-sm font-semibold text-white truncate">${escapeHtml(r.name)}</p>
-              <p class="text-xs text-slate-400 truncate">${escapeHtml(r.reason)} · ${escapeHtml(r.date)}</p>
-            </div>
-            <div class="flex flex-col items-end shrink-0 gap-1">
-              <span class="text-sm font-bold text-amber-400">${fmtINRDec(r.amount)}</span>
-              <div class="flex items-center gap-3 text-xs">
-                <button type="button" data-action="edit-bor" data-id="${escapeHtml(r.id)}" class="text-blue-400">Edit</button>
-                <button type="button" data-action="del-bor" data-id="${escapeHtml(r.id)}" class="text-red-400">Delete</button>
-              </div>
-            </div>
-          </div>
-        `).join('');
 
       const lentList = document.getElementById('lentCardList');
       lentList.innerHTML = state.lent.length === 0
-        ? '<p class="py-4 text-center text-xs text-slate-400">No lent records yet.</p>'
+        ? '<p class="py-4 text-center text-xs text-slate-400">No money owed to you yet.</p>'
         : [...state.lent].sort((a, b) => b.date.localeCompare(a.date)).map((r) => `
           <div class="alert-card p-3.5 flex items-center justify-between gap-3">
             <div class="min-w-0 space-y-0.5">
@@ -1108,7 +1048,7 @@
       if (activeTab === 'dashboard') renderDashboard();
       if (activeTab === 'expenses') renderExpenses();
       if (activeTab === 'budget') renderBudgetAndGoals();
-      if (activeTab === 'borrowed') renderBorrowedAndLent();
+      if (activeTab === 'borrowed') renderMoneyOwed();
     }
 
     // ==================== 5. QUICK-ADD MODAL & SMS PASTE PARSER ====================
@@ -1186,17 +1126,6 @@
     document.querySelectorAll('.nav-tab').forEach((btn) => {
       btn.addEventListener('click', () => switchTab(btn.dataset.tab));
     });
-
-    function switchLoanSubTab(sub) {
-      loanSubTab = sub;
-      const isBor = sub === 'borrowed';
-      document.getElementById('panelBorrowed').classList.toggle('hidden', !isBor);
-      document.getElementById('panelLent').classList.toggle('hidden', isBor);
-      document.getElementById('subTabBorrowed').className = `rounded-lg py-2 transition ${isBor ? 'bg-blue-600 text-white' : 'text-slate-400'}`;
-      document.getElementById('subTabLent').className = `rounded-lg py-2 transition ${!isBor ? 'bg-blue-600 text-white' : 'text-slate-400'}`;
-    }
-    document.getElementById('subTabBorrowed').addEventListener('click', () => switchLoanSubTab('borrowed'));
-    document.getElementById('subTabLent').addEventListener('click', () => switchLoanSubTab('lent'));
 
     document.getElementById('thisMonthBtn').addEventListener('click', () => {
       state.selectedMonth = getCurrentMonthIso();
@@ -1410,49 +1339,17 @@
       closeConfirm();
     });
 
-    // Borrowed & Lent Handlers
-    function resetBorrowedForm() {
-      document.getElementById('borId').value = '';
-      document.getElementById('borName').value = '';
-      document.getElementById('borAmount').value = '';
-      document.getElementById('borReason').value = '';
-      document.getElementById('borSubmitBtn').textContent = 'Add Borrowed Record';
-      document.getElementById('cancelBorrowedEditBtn').classList.add('hidden');
-    }
-
+    // Money Owed to Me Handlers
     function resetLentForm() {
       document.getElementById('lentId').value = '';
       document.getElementById('lentName').value = '';
       document.getElementById('lentAmount').value = '';
       document.getElementById('lentReason').value = '';
-      document.getElementById('lentSubmitBtn').textContent = 'Add Lent Record';
+      document.getElementById('lentSubmitBtn').textContent = 'Add Money Owed';
       document.getElementById('cancelLentEditBtn').classList.add('hidden');
     }
 
-    document.getElementById('cancelBorrowedEditBtn').addEventListener('click', resetBorrowedForm);
     document.getElementById('cancelLentEditBtn').addEventListener('click', resetLentForm);
-
-    document.getElementById('borrowedForm').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const id = document.getElementById('borId').value;
-      const name = document.getElementById('borName').value.trim();
-      const amount = parseFloat(document.getElementById('borAmount').value);
-      const date = document.getElementById('borDate').value;
-      const reason = document.getElementById('borReason').value.trim();
-      if (!name || isNaN(amount) || amount <= 0 || !date || !reason) return;
-      const item = { id: id || ('bor_' + Date.now()), name, amount, date, reason };
-      if (id) {
-        const idx = state.borrowed.findIndex((x) => x.id === id);
-        if (idx !== -1) state.borrowed[idx] = item;
-        showToast('Updated.');
-      } else {
-        state.borrowed.push(item);
-        showToast('Added.');
-      }
-      resetBorrowedForm();
-      renderBorrowedAndLent();
-      await cloudUpsert('budget_borrowed_lent', { id: item.id, kind: 'borrowed', name: item.name, amount: item.amount, date: item.date, reason: item.reason });
-    });
 
     document.getElementById('lentForm').addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -1472,33 +1369,8 @@
         showToast('Added.');
       }
       resetLentForm();
-      renderBorrowedAndLent();
+      renderMoneyOwed();
       await cloudUpsert('budget_borrowed_lent', { id: item.id, kind: 'lent', name: item.name, amount: item.amount, date: item.date, reason: item.reason });
-    });
-
-    document.getElementById('borrowedCardList').addEventListener('click', (e) => {
-      const btn = e.target.closest('button[data-action]');
-      if (!btn) return;
-      const id = btn.dataset.id;
-      if (btn.dataset.action === 'edit-bor') {
-        const item = state.borrowed.find((x) => x.id === id);
-        if (!item) return;
-        document.getElementById('borId').value = item.id;
-        document.getElementById('borName').value = item.name;
-        document.getElementById('borAmount').value = item.amount;
-        document.getElementById('borDate').value = item.date;
-        document.getElementById('borReason').value = item.reason;
-        document.getElementById('borSubmitBtn').textContent = 'Update Record';
-        document.getElementById('cancelBorrowedEditBtn').classList.remove('hidden');
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-      } else if (btn.dataset.action === 'del-bor') {
-        openConfirm('Delete Record', 'Delete this borrowed money record?', async () => {
-          state.borrowed = state.borrowed.filter((x) => x.id !== id);
-          renderBorrowedAndLent();
-          showToast('Deleted.');
-          await cloudDelete('budget_borrowed_lent', id);
-        });
-      }
     });
 
     document.getElementById('lentCardList').addEventListener('click', (e) => {
@@ -1519,7 +1391,7 @@
       } else if (btn.dataset.action === 'del-lent') {
         openConfirm('Delete Record', 'Delete this money lent record?', async () => {
           state.lent = state.lent.filter((x) => x.id !== id);
-          renderBorrowedAndLent();
+          renderMoneyOwed();
           showToast('Deleted.');
           await cloudDelete('budget_borrowed_lent', id);
         });
@@ -1529,7 +1401,6 @@
     // ==================== 7. BOOTSTRAP ====================
     const todayIso = new Date().toISOString().slice(0, 10);
     document.getElementById('expDate').value = todayIso;
-    document.getElementById('borDate').value = todayIso;
     document.getElementById('lentDate').value = todayIso;
     switchTab('dashboard');
 
