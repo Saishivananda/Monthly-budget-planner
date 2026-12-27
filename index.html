@@ -285,6 +285,15 @@
         <div id="lentCardList" class="space-y-2.5"></div>
       </div>
     </section>
+    <!-- ==================== VIEW 5: MONTHLY HISTORY ==================== -->
+    <section id="view-history" class="hidden space-y-4">
+      <div class="card p-4">
+        <h2 class="text-base font-semibold text-white">Monthly History</h2>
+        <p class="mt-1 text-xs text-slate-400">Months with at least ₹10 in recorded expenses. Empty months are excluded.</p>
+        <p id="historyStatus" class="mt-2 text-[11px] text-slate-400"></p>
+      </div>
+      <div id="historyList" class="space-y-3"></div>
+    </section>
   </main>
 
   <!-- Floating Quick-Add Button -->
@@ -299,7 +308,7 @@
 
   <!-- Fixed Mobile Bottom Navigation Bar -->
   <nav class="bottom-nav fixed bottom-0 inset-x-0 z-30 border-t border-slate-800 bg-[#0d0f13]/95 backdrop-blur">
-    <div class="mx-auto grid max-w-2xl grid-cols-4">
+    <div class="mx-auto grid max-w-2xl grid-cols-5">
       <button type="button" data-tab="dashboard" class="nav-tab flex flex-col items-center justify-center gap-1 py-2.5 text-[11px] font-medium transition">
         <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l9-9 9 9M5 10v10h5v-6h4v6h5V10"/></svg>
         <span>Home</span>
@@ -315,6 +324,10 @@
       <button type="button" data-tab="borrowed" class="nav-tab flex flex-col items-center justify-center gap-1 py-2.5 text-[11px] font-medium transition">
         <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"/></svg>
         <span>Loans</span>
+      </button>
+      <button type="button" data-tab="history" class="nav-tab flex flex-col items-center justify-center gap-1 py-2.5 text-[11px] font-medium transition">
+        <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12a9 9 0 109-9M3 12V5m0 7h7m2-4v5l3 2"/></svg>
+        <span>History</span>
       </button>
     </div>
   </nav>
@@ -382,6 +395,8 @@
     const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJwdWxoYm92amR6bXFtdWV6a2ptIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY2NDIxMzMsImV4cCI6MjExMjIxODEzM30.AYYvJpptaK5GwWKOHXnnsUi4AoSjUqhasxj8Vtcrjlo';
 
     const STORAGE_KEY = 'budget_planner_cache_v5';
+    const HISTORY_MIN_SPEND_PAISE = 1000; // ₹10 in real recorded expenses
+    const HISTORY_PREFIX = 'history-';
 
     function getCurrentMonthIso() {
       const now = new Date();
@@ -403,6 +418,7 @@
         { id: 'goal_16', name: 'Trip', target: 3000, priorSaved: 0, targetDate: '' }
       ],
       expenses: [],
+      historyMonths: {},
       borrowed: [],
       lent: []
     };
@@ -420,6 +436,7 @@
             if (!Array.isArray(parsed.borrowed)) parsed.borrowed = [];
             if (!Array.isArray(parsed.lent)) parsed.lent = [];
             if (!Array.isArray(parsed.goals)) parsed.goals = [];
+            if (!parsed.historyMonths || Array.isArray(parsed.historyMonths) || typeof parsed.historyMonths !== 'object') parsed.historyMonths = {};
             parsed.selectedMonth = getCurrentMonthIso();
             return parsed;
           }
@@ -440,6 +457,8 @@
     let sb = null;
     let realtimeChannel = null;
     let settingsSaveTimer = null;
+    let historyFlush = null;
+    let historyCloudAvailable = true;
 
     // ==================== 2. SUPABASE SYNC ====================
     function setSyncStatus(status, label) {
@@ -461,6 +480,72 @@
       }
       sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
       return true;
+    }
+
+    // Monthly snapshots reuse the existing settings table, with dedicated IDs.
+    // Never create a history entry for a month without actual expenses.
+    function eligibleHistoryMonth(ym) {
+      return /^\d{4}-(0[1-9]|1[0-2])$/.test(ym) && ym <= getCurrentMonthIso();
+    }
+
+    function rememberCurrentMonthAllowance(update = false) {
+      const ym = getCurrentMonthIso();
+      if (!eligibleHistoryMonth(ym) || !state.expenses.some(e => e.date && e.date.slice(0, 7) === ym)) return;
+      const allowance = Math.round(Number(state.allowance) * 100) / 100;
+      if (!Number.isFinite(allowance) || allowance < 0) return;
+      const previous = state.historyMonths[ym];
+      if (previous && (!update || previous.allowance === allowance)) return;
+      state.historyMonths[ym] = { allowance, savingsRate: Number(state.savingsRate) || 0,
+        updatedAt: new Date().toISOString(), pending: true, replace: !!previous || update };
+      saveCache();
+    }
+
+    async function loadHistoryFromCloud() {
+      if (!sb) return;
+      try {
+        const { data, error } = await sb.from('budget_settings')
+          .select('id,allowance,savings_rate,selected_month,updated_at').like('id', HISTORY_PREFIX + '%');
+        if (error) throw error;
+        historyCloudAvailable = true;
+        for (const row of data || []) {
+          const ym = String(row.id).slice(HISTORY_PREFIX.length);
+          const amount = Number(row.allowance);
+          if (!eligibleHistoryMonth(ym) || !Number.isFinite(amount) || amount < 0) continue;
+          const previous = state.historyMonths[ym];
+          const updatedAt = row.updated_at || '';
+          // Prefer a confirmed cloud snapshot except for a newer pending, explicit allowance change.
+          if (previous?.pending && previous.replace && previous.updatedAt > updatedAt) continue;
+          state.historyMonths[ym] = { allowance: amount, savingsRate: Number(row.savings_rate) || 0, updatedAt, pending: false, replace: false };
+        }
+      } catch (error) {
+        historyCloudAvailable = false;
+        console.warn('History sync unavailable', error.message);
+      }
+    }
+
+    async function flushHistoryMonths() {
+      if (!sb) return;
+      if (historyFlush) return historyFlush;
+      historyFlush = (async () => {
+        for (const [ym, month] of Object.entries(state.historyMonths)) {
+          if (!eligibleHistoryMonth(ym) || !month.pending) continue;
+          try {
+            const { error } = await sb.from('budget_settings').upsert({
+              id: HISTORY_PREFIX + ym, allowance: month.allowance, savings_rate: month.savingsRate,
+              selected_month: ym, updated_at: month.updatedAt
+            }, { onConflict: 'id', ignoreDuplicates: !month.replace });
+            if (error) throw error;
+            historyCloudAvailable = true;
+            if (state.historyMonths[ym] === month) month.pending = false;
+          } catch (error) {
+            historyCloudAvailable = false;
+            console.warn('History snapshot saved locally', error.message);
+          }
+        }
+        saveCache();
+        if (activeTab === 'history') renderHistory();
+      })();
+      try { await historyFlush; } finally { historyFlush = null; }
     }
 
     async function loadFromCloud() {
@@ -504,9 +589,13 @@
           id: r.id, name: r.name, amount: Number(r.amount), date: r.date, reason: r.reason || ''
         }));
 
+        await loadHistoryFromCloud();
+        // A used current month can safely acquire its current allowance if no snapshot exists.
+        rememberCurrentMonthAllowance();
         saveCache();
         setSyncStatus('ok', 'Synced');
         renderAll();
+        await flushHistoryMonths();
       } catch (err) {
         console.error('Cloud load error:', err);
         setSyncStatus('err', 'Offline');
@@ -544,7 +633,7 @@
       if (!sb) return;
       if (realtimeChannel) sb.removeChannel(realtimeChannel);
       realtimeChannel = sb.channel('budget-sync-public')
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'budget_settings' }, () => loadFromCloud())
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'budget_settings', filter: 'id=eq.default' }, () => loadFromCloud())
         .on('postgres_changes', { event: '*', schema: 'public', table: 'budget_categories' }, () => loadFromCloud())
         .on('postgres_changes', { event: '*', schema: 'public', table: 'budget_goals' }, () => loadFromCloud())
         .on('postgres_changes', { event: '*', schema: 'public', table: 'budget_expenses' }, () => loadFromCloud())
@@ -553,6 +642,7 @@
     }
 
     async function syncSettingsDebounced() {
+      rememberCurrentMonthAllowance(true);
       saveCache();
       if (!sb) return;
       clearTimeout(settingsSaveTimer);
@@ -571,6 +661,7 @@
         } else {
           setSyncStatus('ok', 'Synced');
         }
+        await flushHistoryMonths();
       }, 450);
     }
 
@@ -674,7 +765,7 @@
     // ==================== 4. RENDERING ====================
     function switchTab(tab) {
       activeTab = tab;
-      ['dashboard', 'expenses', 'budget', 'borrowed'].forEach((t) => {
+      ['dashboard', 'expenses', 'budget', 'borrowed', 'history'].forEach((t) => {
         document.getElementById(`view-${t}`).classList.toggle('hidden', t !== tab);
       });
       document.querySelectorAll('.nav-tab').forEach((btn) => {
@@ -953,6 +1044,54 @@
         `).join('');
     }
 
+    function getHistoryRows() {
+      const byMonth = new Map();
+      for (const e of state.expenses) {
+        const ym = String(e.date || '').slice(0, 7);
+        const n = Number(e.amount);
+        if (!eligibleHistoryMonth(ym) || !Number.isFinite(n) || n <= 0) continue;
+        const previous = byMonth.get(ym) || { spentPaise: 0, entries: 0 };
+        previous.spentPaise += Math.round(n * 100);
+        previous.entries++;
+        byMonth.set(ym, previous);
+      }
+      return [...byMonth.entries()].filter(([, row]) => row.spentPaise >= HISTORY_MIN_SPEND_PAISE).sort(([a], [b]) => b.localeCompare(a)).map(([ym, row]) => {
+        const snapshot = state.historyMonths[ym];
+        const allowance = snapshot && Number.isFinite(Number(snapshot.allowance)) ? Number(snapshot.allowance) : null;
+        const spent = row.spentPaise / 100;
+        const saved = allowance === null ? null : (Math.round(allowance * 100) - row.spentPaise) / 100;
+        return { ym, spent, saved, allowance, entries: row.entries, current: ym === getCurrentMonthIso(), pending: !!snapshot?.pending };
+      });
+    }
+
+    function renderHistory() {
+      const rows = getHistoryRows();
+      const list = document.getElementById('historyList');
+      document.getElementById('historyStatus').textContent = rows.some(row => row.pending) || !historyCloudAvailable
+        ? 'Some allowance snapshots are saved on this device; cloud sync will retry.'
+        : 'Savings = monthly allowance minus recorded expenses. Current month is provisional.';
+      if (!rows.length) {
+        list.innerHTML = '<div class="card p-5 text-center text-sm text-slate-400">No monthly history yet. A month appears once its recorded expenses reach ₹10.</div>';
+        return;
+      }
+      list.innerHTML = rows.map(row => {
+        const savingsLabel = row.saved === null ? 'Allowance not recorded' : row.saved < 0 ? 'Over allowance' : row.current ? 'Saved so far' : 'Saved';
+        const savingsValue = row.saved === null ? '—' : fmtINRDec(Math.abs(row.saved));
+        const color = row.saved === null ? 'text-slate-400' : row.saved < 0 ? 'text-red-400' : 'text-emerald-400';
+        return `<article class="card p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="text-sm font-semibold text-white">${formatMonthLabel(row.ym)}</h3>
+            <span class="text-[11px] text-slate-400">${row.current ? 'In progress' : 'Past month'} · ${row.entries} ${row.entries === 1 ? 'expense' : 'expenses'}</span>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div><p class="text-[11px] uppercase text-slate-400">Total spent</p><p class="mt-1 text-lg font-bold text-white">${fmtINRDec(row.spent)}</p></div>
+            <div><p class="text-[11px] uppercase text-slate-400">${savingsLabel}</p><p class="mt-1 text-lg font-bold ${color}">${savingsValue}</p></div>
+          </div>
+          <p class="text-xs text-slate-400">Allowance: ${row.allowance === null ? 'Not recorded' : fmtINRDec(row.allowance)}${row.pending ? ' · awaiting history sync' : ''}</p>
+        </article>`;
+      }).join('');
+    }
+
     function renderAll() {
       document.getElementById('monthSelector').value = state.selectedMonth;
       document.getElementById('thisMonthBtn').classList.toggle('hidden', state.selectedMonth === getCurrentMonthIso());
@@ -961,6 +1100,7 @@
       if (activeTab === 'expenses') renderExpenses();
       if (activeTab === 'budget') renderBudgetAndGoals();
       if (activeTab === 'borrowed') renderMoneyOwed();
+      if (activeTab === 'history') renderHistory();
     }
 
     // ==================== 5. QUICK-ADD MODAL & SMS PASTE PARSER ====================
@@ -1021,10 +1161,12 @@
 
       const item = { id: 'exp_' + Date.now(), date, category, description, amount };
       state.expenses.push(item);
+      rememberCurrentMonthAllowance();
       closeQuickAddModal();
       renderAll();
-      showToast('Saved & synced.');
+      showToast('Saved locally.');
 
+      await flushHistoryMonths();
       await cloudUpsert('budget_expenses', {
         id: item.id, date: item.date, category: item.category,
         description: item.description, payment_method: '',
@@ -1079,9 +1221,11 @@
         showToast('Expense added.');
       }
 
+      rememberCurrentMonthAllowance();
       resetExpenseForm();
       renderAll();
 
+      await flushHistoryMonths();
       await cloudUpsert('budget_expenses', {
         id: item.id, date: item.date, category: item.category,
         description: item.description, payment_method: '',
