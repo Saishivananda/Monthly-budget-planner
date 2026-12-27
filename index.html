@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="theme-color" content="#0d0f13" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b1220" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -15,43 +15,148 @@
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
-    body {
-      font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-      background-color: #0d0f13;
-      color: #f3f4f6;
-      -webkit-tap-highlight-color: transparent;
-      padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
+    :root {
+      color-scheme: dark;
+      --bg: #0b1220;
+      --panel: #111c2d;
+      --panel-raised: #172439;
+      --line: #2a3b52;
+      --text: #f4f7fb;
+      --muted: #a5b6ca;
+      --accent: #70b8ff;
+      --accent-strong: #2563eb;
+      --green: #6ee7bc;
     }
+    * { box-sizing: border-box; }
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: radial-gradient(ellipse at 12% 0%, #122a45 0%, transparent 40rem), var(--bg);
+      color: var(--text);
+      font-feature-settings: "tnum";
+      -webkit-tap-highlight-color: transparent;
+      padding-bottom: calc(7rem + env(safe-area-inset-bottom));
+      min-width: 0;
+    }
+    header { background: rgba(11, 18, 32, .94) !important; border-color: rgba(76, 101, 138, .3) !important; }
+    header > div, main { max-width: 62rem !important; }
+    header > div { padding-top: 1rem !important; padding-bottom: 1rem !important; }
+    .brand-mark {
+      background: linear-gradient(145deg,#264d8f,#17334f) !important;
+      color: #d7edff !important; border-color: #416b9d !important;
+      box-shadow: 0 5px 20px #06142680; font-weight: 800; letter-spacing: -.06em;
+    }
+    header h1 { font-size: .98rem !important; letter-spacing: -.035em; font-weight: 750 !important; }
+    #syncStatusBadge { color: var(--muted); }
+    #monthSelector,#manualSyncBtn {
+      background: #142237 !important; border: 1px solid var(--line) !important; min-height: 2.3rem;
+      border-radius: .8rem; color: var(--text);
+    }
+    #monthSelector { min-width:0; max-width:100%; }
+    #manualSyncBtn { min-width: 2.3rem; flex-shrink: 0; font-size: 1.15rem; }
+    main { padding-top: 1.35rem !important; }
+    .screen-heading { margin-bottom: .15rem; }
+    .eyebrow { color: var(--accent); font-size: .65rem; text-transform: uppercase; font-weight: 750; letter-spacing: .14em; }
+    .screen-heading h2 { font-size: clamp(1.45rem, 3vw, 1.85rem); font-weight: 760; letter-spacing: -.045em; line-height: 1.14; margin: .25rem 0 .25rem; color: var(--text); }
+    .screen-heading p:last-child { color: var(--muted); font-size: .8rem; line-height: 1.5; }
     .card {
-      background-color: #161920;
-      border: 1px solid #262b36;
-      border-radius: 1rem;
+      background: linear-gradient(145deg, #152238, #111c2c 70%);
+      border: 1px solid var(--line);
+      border-radius: 1.15rem;
+      box-shadow: 0 10px 30px rgba(0,0,0,.12);
     }
     .alert-card {
-      background-color: #1c2029;
-      border: 1px solid #2b313e;
-      border-radius: 1rem;
+      background: #142136; border: 1px solid #2d4059; border-radius: .95rem;
+      transition: background .15s ease, border-color .15s ease;
     }
+    .alert-card:hover { background: #182942; border-color: #426083; }
+    .card h2, .card h3, .alert-card h2, .alert-card h3 { letter-spacing: -.02em; }
+    .card .text-slate-400, .alert-card .text-slate-400 { color: var(--muted); }
+    .summary-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: .7rem; }
+    .balance-hero {
+      grid-column: 1 / -1; position: relative; overflow: hidden; isolation: isolate;
+      background: linear-gradient(126deg, #15396d 0%, #164881 48%, #164c56 100%);
+      border: 1px solid #4880a7; border-radius: 1.35rem;
+      padding: 1.2rem 1.3rem; box-shadow: 0 12px 32px #061a3655;
+      min-height: 150px; display: flex; flex-direction: column; justify-content: center;
+    }
+    .balance-hero::before, .balance-hero::after {
+      content: ""; position: absolute; border: 1px solid rgba(214,238,255,.18);
+      border-radius: 50%; pointer-events: none; z-index: -1; right: -2rem; top: -4.2rem;
+      width: 235px; height: 235px;
+    }
+    .balance-hero::after { right: -3.9rem; top: -5.4rem; width: 290px; height: 290px; border-color: rgba(214,238,255,.10); }
+    .balance-hero-label { display:flex; align-items:center; justify-content:space-between; gap:.5rem; color:#e0edff; font-size:.72rem; font-weight:650; letter-spacing:.09em; text-transform: uppercase; }
+    .balance-icon { width:32px;height:32px;display:grid;place-items:center;border-radius:10px;color:#e1f3ff;background:#e3efff15;border:1px solid #e4f1ff30; }
+    .balance-icon svg {width:19px;height:19px;}
+    #kpiRemaining { font-size: clamp(2.1rem, 7vw, 2.9rem) !important; line-height: 1.12; letter-spacing: -.065em; margin-top: .45rem; font-weight: 780 !important; color: #f8fbff !important; overflow-wrap: anywhere; }
+    #kpiRemaining.text-red-400 { color: #ffc1bd !important; }
+    #kpiRemaining.text-amber-400 { color: #fce4a8 !important; }
+    .balance-caption { color:#d1e3f1; font-size:.78rem; margin-top:.35rem; }
+    .metric-card { padding:.85rem .75rem; border-radius:1rem; min-width:0; }
+    .metric-icon { display:grid; width:1.75rem; height:1.75rem; place-items:center; border-radius:.6rem; margin-bottom:.55rem; background:#203956; color:#9eceff; }
+    .metric-icon svg { width:1.05rem; height:1.05rem; }
+    .metric-card:nth-of-type(3) .metric-icon { background:#44333b; color:#ffc1a4; }
+    .metric-card:nth-of-type(4) .metric-icon { background:#184336; color:#78e4bb; }
+    .metric-label { font-size:.67rem; font-weight:700; white-space:normal; color:var(--muted); line-height:1.35; }
+    .metric-value { font-size:clamp(1.1rem, 3.7vw, 1.35rem); font-weight:780; letter-spacing:-.04em; line-height:1.25; margin:.3rem 0; overflow-wrap:anywhere; }
+    .metric-caption { font-size:.66rem; color:var(--muted); line-height:1.35; }
     .input-field {
-      background-color: #0f1217;
-      border: 1px solid #2d3340;
-      color: #f9fafb;
-      border-radius: 0.75rem;
-      padding: 0.65rem 0.8rem;
-      font-size: 0.9375rem;
-      width: 100%;
-      outline: none;
-      transition: border-color 0.15s;
+      background: #0e1828; border: 1px solid #34465e; color: var(--text);
+      border-radius: .8rem; padding: .75rem .85rem; font-size: 1rem; width: 100%; min-width:0;
+      outline: none; transition: border-color .15s, box-shadow .15s;
     }
-    .input-field:focus {
-      border-color: #3b82f6;
-    }
+    .input-field::placeholder { color:#91a5bd; opacity:1; }
+    .input-field:focus, #monthSelector:focus-visible { border-color: var(--accent); box-shadow: 0 0 0 3px #70b8ff22; }
+    button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+    button.bg-blue-600, button[type=submit].bg-blue-600 { background: linear-gradient(115deg,#2361c7,#2876cd) !important; box-shadow: 0 5px 15px #07193450; }
+    button.bg-blue-600:hover { filter: brightness(1.13); }
     .bottom-nav {
-      padding-bottom: env(safe-area-inset-bottom);
+      padding: .55rem .6rem calc(.55rem + env(safe-area-inset-bottom));
+      background: rgba(11,18,32,.96) !important; border-color:#293c53 !important;
+      box-shadow:0 -8px 26px rgba(0,0,0,.23);
     }
-    ::-webkit-scrollbar { width: 5px; height: 5px; }
-    ::-webkit-scrollbar-track { background: #0d0f13; }
-    ::-webkit-scrollbar-thumb { background: #2d3340; border-radius: 9999px; }
+    .bottom-nav > div { max-width: 43rem !important; gap: .25rem; }
+    .nav-tab { border-radius:.85rem; min-width:0; color:#a5b6ca; min-height:3.15rem; font-size:.71rem; line-height:1.1; transition: background .16s,color .16s; }
+    .nav-tab.text-blue-400 { color:#cae6ff !important; background:#1e3656; box-shadow:inset 0 0 0 1px #365b84; }
+    .nav-tab:hover { background:#172a42; color:#e4edf7; }
+    #fabQuickAdd { border:1px solid #91c5ff55; background:linear-gradient(145deg,#418dff,#2361c7) !important; bottom:calc(5.7rem + env(safe-area-inset-bottom)); box-shadow:0 12px 28px #1d58b65e; font-weight:400; }
+    #quickAddModal > .card { max-height: calc(100dvh - 1.25rem); overflow-y:auto; }
+    #historyList > article { border-left:3px solid #477fbd; }
+    #historyList > article .text-lg { font-variant-numeric:tabular-nums; letter-spacing:-.04em; }
+    #totalLentDisplay { font-size: 1.9rem; letter-spacing: -.05em; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: var(--bg); }
+    ::-webkit-scrollbar-thumb { background: #344861; border-radius: 9999px; }
+    @media (min-width: 900px) {
+      main { padding: 1.75rem 1.65rem 2rem !important; }
+      #view-dashboard:not(.hidden) { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.03fr); grid-template-areas:"heading heading" "summary alerts" "progress alerts"; grid-template-rows:auto max-content 1fr; gap:1.1rem; align-items:start; }
+      #view-dashboard > * { margin:0 !important; }
+      #view-dashboard .screen-heading { grid-area:heading; }
+      #view-dashboard .summary-grid { grid-area:summary; }
+      #view-dashboard .progress-card { grid-area:progress; }
+      #view-dashboard .alerts-panel { grid-area:alerts; }
+      .balance-hero { min-height: 175px; padding:1.45rem 1.6rem; }
+      .metric-card { padding:1rem; }
+      #view-expenses, #view-budget, #view-borrowed, #view-history { max-width: 47rem; margin: 0 auto; }
+      .card { border-radius:1.2rem; }
+      #fabQuickAdd { right:max(1.7rem, calc((100% - 62rem)/2)); }
+    }
+    @media (max-width: 480px) {
+      header > div { gap:.55rem; }
+      header > div > div:last-child { flex:0 1 auto; min-width:0; }
+      #monthSelector { width:8rem; padding-inline:.45rem !important; }
+      header h1 { font-size:.89rem!important; }
+      header .brand-mark { width:2rem;height:2rem; }
+      #thisMonthBtn:not(.hidden) { font-size:.6rem;padding-inline:.35rem; }
+    }
+    @media (max-width: 375px) {
+      header > div { flex-wrap:wrap; gap:.6rem; }
+      header > div > div:last-child { flex:1 1 auto; justify-content:flex-end; }
+      .metric-card { padding:.65rem .55rem; }
+      .metric-caption { font-size:.61rem; }
+      .nav-tab { font-size:.64rem; }
+    }
+    @media (prefers-reduced-motion: reduce) { *,*::before,*::after { scroll-behavior:auto!important; animation-duration:.01ms!important; transition-duration:.01ms!important; } }
   </style>
 </head>
 <body class="min-h-screen antialiased">
@@ -59,7 +164,7 @@
   <header class="sticky top-0 z-30 border-b border-slate-800/80 bg-[#0d0f13]/95 backdrop-blur">
     <div class="mx-auto flex max-w-2xl items-center justify-between gap-2 px-4 py-3">
       <div class="flex items-center gap-2.5 min-w-0">
-        <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-600/20 text-blue-400 font-bold text-base border border-blue-500/30">
+        <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl brand-mark">
           ₹
         </div>
         <div class="min-w-0">
@@ -84,32 +189,39 @@
   <main class="mx-auto max-w-2xl px-4 py-4 space-y-5">
     <!-- ==================== VIEW 1: DASHBOARD ==================== -->
     <section id="view-dashboard" class="space-y-4">
-      <!-- 4 Core KPI Cards -->
-      <div class="grid grid-cols-2 gap-3">
-        <div class="card p-3.5">
-          <p class="text-[11px] font-medium uppercase tracking-wider text-slate-400">Allowance</p>
-          <p id="kpiAllowance" class="mt-1.5 text-xl font-bold text-white">₹0</p>
-          <p class="mt-0.5 text-[11px] text-slate-400">Monthly budget</p>
-        </div>
-        <div class="card p-3.5">
-          <p class="text-[11px] font-medium uppercase tracking-wider text-slate-400">Total Spent</p>
-          <p id="kpiExpenses" class="mt-1.5 text-xl font-bold text-white">₹0</p>
-          <p id="kpiExpenseCount" class="mt-0.5 text-[11px] text-slate-400">0 entries</p>
-        </div>
-        <div class="card p-3.5">
-          <p class="text-[11px] font-medium uppercase tracking-wider text-slate-400">Remaining</p>
+      <div class="screen-heading">
+        <p class="eyebrow">Personal finance</p>
+        <h2>Overview</h2>
+        <p>Keep track of your money, one month at a time.</p>
+      </div>
+      <div class="summary-grid">
+        <div class="balance-hero">
+          <div class="balance-hero-label"><span>Remaining balance</span><span class="balance-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M3 7h16a2 2 0 012 2v7a2 2 0 01-2 2H5a2 2 0 01-2-2V7zm0 0l2-3h13v3m-2 5h1"/></svg></span></div>
           <p id="kpiRemaining" class="mt-1.5 text-xl font-bold text-emerald-400">₹0</p>
-          <p class="mt-0.5 text-[11px] text-slate-400">After savings &amp; spend</p>
+          <p class="balance-caption">Available after planned savings and recorded expenses</p>
         </div>
-        <div class="card p-3.5">
-          <p class="text-[11px] font-medium uppercase tracking-wider text-slate-400">Savings Target</p>
-          <p id="kpiSavings" class="mt-1.5 text-xl font-bold text-blue-400">₹0</p>
-          <p id="kpiSavingsSub" class="mt-0.5 text-[11px] text-slate-400">0% of allowance</p>
+        <div class="card metric-card">
+          <span class="metric-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M3 8h18v10H3zM3 12h18M7 15h3"/></svg></span>
+          <p class="metric-label">Allowance</p>
+          <p id="kpiAllowance" class="metric-value text-white">₹0</p>
+          <p class="metric-caption">Monthly budget</p>
+        </div>
+        <div class="card metric-card">
+          <span class="metric-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 7h16v13H4zM8 7V5a4 4 0 018 0v2M9 12h6"/></svg></span>
+          <p class="metric-label">Spent</p>
+          <p id="kpiExpenses" class="metric-value text-white">₹0</p>
+          <p id="kpiExpenseCount" class="metric-caption">0 entries</p>
+        </div>
+        <div class="card metric-card">
+          <span class="metric-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 10l8-6 8 6v8H4zM9 13l2 2 4-4"/></svg></span>
+          <p class="metric-label">Savings target</p>
+          <p id="kpiSavings" class="metric-value text-emerald-300">₹0</p>
+          <p id="kpiSavingsSub" class="metric-caption">Monthly target</p>
         </div>
       </div>
 
       <!-- Planned vs Actual Summary Bar -->
-      <div class="card p-4">
+      <div class="card progress-card p-4">
         <div class="flex items-center justify-between gap-2">
           <div>
             <h2 class="text-sm font-semibold text-white">Planned vs. Actual</h2>
@@ -123,7 +235,7 @@
       </div>
 
       <!-- Budget Alerts -->
-      <div class="card p-4 space-y-3.5">
+      <div class="card alerts-panel p-4 space-y-3.5">
         <div>
           <h2 class="text-base font-semibold text-white">Budget Alerts</h2>
           <p id="alertsSubtitle" class="text-xs text-slate-400 mt-0.5">Category limits for selected month</p>
@@ -135,6 +247,7 @@
 
     <!-- ==================== VIEW 2: EXPENSE TRACKER ==================== -->
     <section id="view-expenses" class="hidden space-y-4">
+      <div class="screen-heading"><p class="eyebrow">Activity</p><h2>Expenses</h2><p>Record and search your everyday spending.</p></div>
       <!-- Add / Edit Form -->
       <div class="card p-4">
         <div class="flex items-center justify-between mb-3">
@@ -194,6 +307,7 @@
 
     <!-- ==================== VIEW 3: BUDGET & GOALS ==================== -->
     <section id="view-budget" class="hidden space-y-4">
+      <div class="screen-heading"><p class="eyebrow">Planning</p><h2>Monthly budget</h2><p>Set allowances, category limits and savings goals.</p></div>
       <!-- Monthly Settings -->
       <div class="card p-4 space-y-3">
         <div>
@@ -258,6 +372,7 @@
 
     <!-- ==================== VIEW 4: MONEY OWED TO ME ==================== -->
     <section id="view-borrowed" class="hidden space-y-4">
+      <div class="screen-heading"><p class="eyebrow">Receivables</p><h2>Loans</h2><p>Track money that other people owe you.</p></div>
       <div class="card p-3.5">
         <p class="text-[11px] font-medium uppercase tracking-wider text-slate-400">Total Owed to Me</p>
         <p id="totalLentDisplay" class="mt-1.5 text-xl font-bold text-emerald-400">₹0</p>
@@ -287,6 +402,7 @@
     </section>
     <!-- ==================== VIEW 5: MONTHLY HISTORY ==================== -->
     <section id="view-history" class="hidden space-y-4">
+      <div class="screen-heading"><p class="eyebrow">Monthly summary</p><h2>History</h2><p>Review your spending and saved allowance over time.</p></div>
       <div class="card p-4">
         <h2 class="text-base font-semibold text-white">Monthly History</h2>
         <p class="mt-1 text-xs text-slate-400">Months with at least ₹10 in recorded expenses. Empty months are excluded.</p>
